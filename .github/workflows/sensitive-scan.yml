@@ -1,0 +1,24 @@
+name: sensitive-scan
+# Blocks credentials and run logs from being merged. Auto-merge waits for this workflow by file name.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan tracked files
+        run: scripts/scan-secrets.sh --tree
+      - name: Scan every new commit
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE="$HEAD~1"; fi
+          scripts/scan-secrets.sh "$BASE..$HEAD"
